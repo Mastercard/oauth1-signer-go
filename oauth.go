@@ -72,26 +72,21 @@ func extractQueryParams(u *url.URL) map[string][]string {
 	// whether to perform percent encode or not
 	mustEncode := decodedQuery != rawQuery
 
-	for k, v := range queryParams {
-		// encode key
-		if mustEncode {
-			// encoded key is now need to be
-			// inserted. Hence, remove the record
-			// of original key
-			queryParams.Del(k)
-			k = percentEncode(k)
-		}
-		// encode value(s)
-		for i, each := range v {
-			if mustEncode {
-				v[i] = percentEncode(each)
-			} else {
-				v[i] = each
-			}
-		}
-		queryParams[k] = v
+	if !mustEncode {
+		return queryParams
 	}
-	return queryParams
+
+	// Collect the encoded entries in a new map. Inserting them into the map
+	// being ranged over could visit, and encode, the same entry again.
+	encodedParams := make(map[string][]string, len(queryParams))
+	for k, v := range queryParams {
+		encodedValues := make([]string, len(v))
+		for i, each := range v {
+			encodedValues[i] = percentEncode(each)
+		}
+		encodedParams[percentEncode(k)] = encodedValues
+	}
+	return encodedParams
 }
 
 // The getOAuthParams returns map of oauth parameters.

@@ -5,6 +5,7 @@ import (
 	"github.com/mastercard/oauth1-signer-go/utils"
 	"net/url"
 	"reflect"
+	"strconv"
 	"testing"
 )
 
@@ -86,6 +87,29 @@ func TestExtractQueryParams_ShouldEncodeParams_WhenUrlCreatedFromStringWithEncod
 	}
 	if v := queryParams["comma"]; !reflect.DeepEqual(v, []string{"%2C"}) {
 		t.Errorf("Expected queryParams[\"comma\"], got %v", v)
+	}
+}
+
+func TestExtractQueryParams_ShouldEncodeKeysOnlyOnce_WhenManyKeysNeedEncoding(t *testing.T) {
+	// GIVEN
+	query := url.Values{}
+	expected := map[string][]string{}
+	for i := 0; i < 20; i++ {
+		n := strconv.Itoa(i)
+		query.Set("filter["+n+"]", "a b")
+		expected["filter%5B"+n+"%5D"] = []string{"a%20b"}
+	}
+	u, _ := url.Parse("https://example.com/request?" + query.Encode())
+
+	// Map iteration order is random, so repeat the call
+	for i := 0; i < 100; i++ {
+		// WHEN
+		queryParams := extractQueryParams(u)
+
+		// THEN
+		if !reflect.DeepEqual(queryParams, expected) {
+			t.Fatalf("Expected %v, got %v", expected, queryParams)
+		}
 	}
 }
 
